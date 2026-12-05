@@ -18,8 +18,11 @@ interface Props {
 
 const EditIssuePage = async ({ params } : Props) => {
 
+  const id = Number(params.id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+
   const issue = await prisma.issue.findUnique({
-    where: { id: parseInt(params.id) }
+    where: { id }
   });
 
   if(!issue) notFound();

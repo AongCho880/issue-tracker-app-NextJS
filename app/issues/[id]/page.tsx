@@ -4,29 +4,35 @@ import { Box, Flex, Grid } from '@radix-ui/themes';
 import { getServerSession } from 'next-auth';
 import { notFound } from 'next/navigation';
 import AssigneeSelect from './AssigneeSelect';
+import StatusSelect from './StatusSelect';
 import DeleteIssueButton from './DeleteIssueButton';
 import EditIssueButton from './EditIssueButton';
 import IssueDetails from './IssueDetails';
 import { cache } from 'react';
-// import delay from 'delay';
 
 interface Props {
   params: { id: string }
 }
 
-const fetchUser = cache((issueId: number) => prisma.issue.findUnique({ where: { id: issueId } }));
+const parseId = (id: string) => {
+  const parsed = Number(id);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+};
+
+const fetchIssue = cache((issueId: number) => prisma.issue.findUnique({ where: { id: issueId } }));
 
 const IssueDetailPage = async ({ params }: Props) => {
 
   const session = await getServerSession(authOptions);
 
-  const issue = await fetchUser(parseInt(params.id));
+  const id = parseId(params.id);
+  if (!id) notFound();
+
+  const issue = await fetchIssue(id);
 
   if (!issue) {
     notFound();
   }
-
-  // await delay(1000);
 
   return (
     <Grid columns={{ initial: '1', sm: '5' }} gap='5'>
@@ -36,6 +42,7 @@ const IssueDetailPage = async ({ params }: Props) => {
       {session && (
         <Box>
           <Flex direction="column" gap="4">
+            <StatusSelect issue={issue} />
             <AssigneeSelect issue={issue} />
             <EditIssueButton issueId={issue.id} />
             <DeleteIssueButton issueId={issue.id} />
@@ -47,10 +54,11 @@ const IssueDetailPage = async ({ params }: Props) => {
 }
 
 export async function generateMetadata({ params }: Props) {
-  const issue = await fetchUser(parseInt(params.id));
+  const id = parseId(params.id);
+  const issue = id ? await fetchIssue(id) : null;
 
   return {
-    title: issue?.title,
+    title: issue ? `${issue.title} | Issue Tracker` : 'Issue not found | Issue Tracker',
     description: "Details of issue " + issue?.id
   }
 }
