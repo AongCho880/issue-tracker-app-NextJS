@@ -1,184 +1,145 @@
-# Project Setup Guide
+# 🐞 Issue Tracker
 
-## Prerequisites
-- Node.js v18+
-- npm v9+
-- Git
-- PostgreSQL database
-- GitHub/Google OAuth credentials (optional but recommended)
+A full-stack issue tracking app built with **Next.js 14 (App Router)**, **Prisma**, and **MySQL**. Teams can log bugs and feature requests with Markdown descriptions, track their status, assign them to teammates, and follow progress on a dashboard with live counts and a chart.
 
-## Installation Steps
-
-### 1. Clone Repository
-```bash
-git clone https://github.com/AongCho880/issue-tracker-app-NextJS.git
-cd issue-tracker-app-NextJS
-```
-
-### 2. Install Dependencies
-```bash
-npm install
-```
-
-### 3. Environment Setup
-1. Create `.env` file:
-```bash
-cp .env
-```
-
-2. Populate required values in `.env`:
-```env
-DATABASE_URL="mysql://USER:PASSWORD@HOST:PORT/DATABASE"
-NEXTAUTH_SECRET="your-generated-secret-here"  # Use output from: openssl rand -base64 32
-NEXTAUTH_URL="http://localhost:3000"
-
-# For Google OAuth 
-GOOGLE_CLIENT_ID="your-google-client-id"
-GOOGLE_CLIENT_SECRET="your-google-client-secret"
-```
-
-### 4. Database Initialization
-```bash
-npx prisma migrate dev --name init
-npx prisma generate
-```
-
-### 5. OAuth Configuration (Choose Providers)
-
-#### Google Setup
-1. Create credentials: [Google Cloud Console](https://console.cloud.google.com/)
-2. Add authorized redirect URI:
-```text
-http://localhost:3000/api/auth/callback/google
-```
-
-### 6. Start Development Server
-```bash
-npm run dev
-```
-
-## First Run Instructions
-1. Access the application:
-```text
-http://localhost:3000
-```
-
-2. Test authentication flow:
-```text
-http://localhost:3000/api/auth/signin
-```
-
-3. Create your first user through:
-- Social login buttons (if OAuth configured)
-- Direct database entry (if using credentials provider)
-
-## Verifying Installation
-1. Check for successful database connection:
-```bash
-npx prisma studio
-```
-
-2. Validate environment variables:
-```bash
-echo $NEXTAUTH_SECRET  # Should show your 32-character secret
-```
-
-## Common Issues
-
-### Environment Variables Not Loading
-- Ensure file is named `.env.local` not `.env`
-- Restart server after variable changes
-
-### Database Connection Errors
-- Verify PostgreSQL is running
-- Check `DATABASE_URL` format:
-```text
-postgresql://DB_USER:DB_PASSWORD@DB_HOST:DB_PORT/DB_NAME
-```
-
-### OAuth Redirect Issues
-- Confirm exact match in callback URLs
-- Wait 5 minutes for DNS changes if using custom domain
-
-### Type Errors
-- Run full clean install:
-```bash
-rm -rf node_modules .next
-npm install
-```
-
-## Production Deployment
-1. Update environment variables:
-- Set `NEXTAUTH_URL` to your production domain
-- Use proper database credentials
-- Add production OAuth credentials
-
-2. Build project:
-```bash
-npm run build
-```
-
-3. Start production server:
-```bash
-npm start
-```
+![Dashboard](docs/screenshots/dashboard.png)
 
 ---
 
-# Authentication Configuration
+## ✨ Features
 
-## Required Setup Steps
-1. **Generate Authentication Secret**
+- **Dashboard**: counts of open, in-progress and closed issues, a bar chart of the breakdown, and the five most recent issues with their assignee's avatar.
+- **Issue list**: filter by status, sort by any column (ascending or descending), and paginate (8 per page). All of it is driven by URL query parameters, so every view can be bookmarked or shared.
+- **Markdown issues**: write descriptions in a rich Markdown editor (EasyMDE). They are rendered with `react-markdown` and Tailwind Typography.
+- **Assign issues** to any registered user from a dropdown. A toast appears if the change fails.
+- **Create, edit and delete** issues. Deleting asks for confirmation first.
+- **Google sign-in** with NextAuth. Write routes are protected both in middleware (pages) and on the server (API).
+- **Validation on both sides**: the same Zod schemas validate forms in the browser and request bodies in the API.
+- **Loading skeletons** on every page, plus a responsive layout for mobile.
+
+## 📸 Screenshots
+
+| Issue list | Filtered and sorted |
+|---|---|
+| ![Issue list](docs/screenshots/issue-list.png) | ![Filtered list](docs/screenshots/issue-list-filtered.png) |
+
+| Issue details (Markdown and assignee) | New issue (Markdown editor) |
+|---|---|
+| ![Issue details](docs/screenshots/issue-details.png) | ![New issue](docs/screenshots/new-issue.png) |
+
+| Delete confirmation | Mobile |
+|---|---|
+| ![Delete confirmation](docs/screenshots/delete-confirmation.png) | <img src="docs/screenshots/mobile-dashboard.png" width="260" alt="Mobile dashboard"> |
+
+## 🧰 Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| Framework | Next.js 14 (App Router, Server Components, Route Handlers), React 18, TypeScript |
+| UI | Radix UI Themes, Tailwind CSS, React Icons, Recharts, react-loading-skeleton |
+| Forms and validation | React Hook Form, Zod, EasyMDE (`react-simplemde-editor`) |
+| Data fetching | TanStack React Query, Axios |
+| Database | MySQL with the Prisma ORM |
+| Auth | NextAuth.js v4 (Google provider, Prisma adapter, JWT sessions) |
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    U[Browser] -->|pages| RSC[Server Components<br/>dashboard · list · details]
+    U -->|"axios / React Query"| API[Route Handlers<br/>/api/issues · /api/users]
+    U -->|sign in| NA[NextAuth<br/>/api/auth/*]
+    MW[middleware.ts<br/>protects /issues/new, /issues/edit/*] -.-> RSC
+    RSC --> P[(Prisma Client)]
+    API --> P
+    NA --> P
+    NA <-->|OAuth| G[Google]
+    P --> DB[(MySQL)]
+```
+
+- **Reads** (dashboard, list, details) run in **Server Components** that query Prisma directly, so the client doesn't need an extra API round-trip.
+- **Writes** (create, edit, assign, delete) go through **Route Handlers**. Each one checks the session with `getServerSession` and validates the body with Zod.
+- **Data model:** `Issue` (title, Markdown description, status `OPEN | IN_PROGRESS | CLOSED`, optional assignee) belongs to a `User`. `Account`, `Session` and `VerificationToken` are the standard NextAuth tables.
+
+### API
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/issues` | ✅ | Create an issue `{ title, description }` |
+| `PATCH` | `/api/issues/:id` | ✅ | Update the title, description or `assignedToUserId` |
+| `DELETE` | `/api/issues/:id` | ✅ | Delete an issue |
+| `GET` | `/api/users` | — | List users (used by the assignee dropdown) |
+
+## 📁 Project Structure
+
+```
+app/
+├── page.tsx                 # Dashboard (summary, chart, latest issues)
+├── issues/
+│   ├── list/                # Issue table, status filter, sorting, pagination
+│   ├── [id]/                # Issue details, assignee select, edit/delete
+│   ├── new/  edit/[id]/     # Create & edit pages (protected)
+│   └── _components/         # Shared IssueForm (React Hook Form + Zod + EasyMDE)
+├── api/
+│   ├── issues/              # POST, PATCH, DELETE route handlers
+│   ├── users/               # GET users
+│   └── auth/[...nextauth]/  # NextAuth handler
+├── auth/                    # authOptions + SessionProvider
+├── components/              # Badge, Pagination, Skeleton, Spinner, ErrorMessage…
+└── validationSchemas.ts     # Zod schemas shared by client & server
+prisma/
+├── schema.prisma            # Data model
+└── migrations/              # SQL migrations
+middleware.ts                # Route protection via NextAuth
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js 18 or later
+- A MySQL 8 (or MariaDB) database
+- A Google OAuth client ID ([create one here](https://console.cloud.google.com/apis/credentials)), with this authorized redirect URI:
+  `http://localhost:3000/api/auth/callback/google`
+
+### Setup
+
 ```bash
-openssl rand -base64 32  # Copy output to NEXTAUTH_SECRET
+git clone https://github.com/AongCho880/issue-tracker-app-NextJS.git
+cd issue-tracker-app-NextJS
+npm install
+
+cp .env.example .env        # then fill in the values
+npx prisma migrate deploy   # create the tables
+npm run dev                 # http://localhost:3000
 ```
 
-2. **Configure Providers** (Choose one or both):
+### Environment Variables
 
-### Google OAuth
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create OAuth 2.0 credentials:
-   - **Authorized JavaScript origins**: `http://localhost:3000`
-   - **Authorized redirect URIs**: `http://localhost:3000/api/auth/callback/google`
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | MySQL connection string, e.g. `mysql://user:pass@localhost:3306/issue_tracker` |
+| `NEXTAUTH_URL` | Base URL of the app (`http://localhost:3000` in development) |
+| `NEXTAUTH_SECRET` | A random secret; generate one with `openssl rand -base64 32` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
 
-## Essential Commands
-```bash
-# After setting up environment variables
-npx prisma generate  # Generate auth-adapted Prisma client
-npx prisma migrate dev --name add_auth_schema  # Create auth tables
-```
+### Scripts
 
-## Authentication Flow
-1. Start application:
-```bash
-npm run dev
-```
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Build for production |
+| `npm start` | Run the production build |
+| `npm run lint` | Lint with ESLint |
+| `npx prisma studio` | Browse the database in the browser |
 
-2. Visit `/api/auth/signin` to test authentication  
-3. Use provider buttons in your UI to initiate login
+## 🗺️ Roadmap
 
-## Troubleshooting NextAuth
-- **Missing NEXTAUTH_SECRET**: Add a 32-character secret to `.env.local`
-- **Database Schema Mismatch**:
-  ```bash
-  npx prisma migrate reset
-  npx prisma db push
-  ```
-- **OAuth Errors**: Verify callback URLs match exactly
-- **Session Issues**: Clear browser cookies and restart server
+- [ ] Change an issue's status from the details page
+- [ ] Filter the issue list by assignee
+- [ ] Comments on issues
+- [ ] Dark mode
 
-## Key Authentication Features
-- Pre-configured with Prisma adapter
-- Built-in session management
-- Type-safe authentication handlers
-- Social provider integration
-- Secure cookie-based sessions
+## 👤 Author
 
-## Example User Session
-```tsx
-// In components:
-import { useSession } from "next-auth/react";
-
-const { data: session } = useSession();
-console.log(session?.user);  // Access user data
-```
+**Aong Cho**: [GitHub @AongCho880](https://github.com/AongCho880)
