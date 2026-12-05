@@ -11,6 +11,7 @@ A full-stack issue tracking app built with **Next.js 14 (App Router)**, **Prisma
 - **Dashboard**: counts of open, in-progress and closed issues, a bar chart of the breakdown, and the five most recent issues with their assignee's avatar.
 - **Issue list**: filter by status, sort by any column (ascending or descending), and paginate (8 per page). All of it is driven by URL query parameters, so every view can be bookmarked or shared.
 - **Markdown issues**: write descriptions in a rich Markdown editor (EasyMDE). They are rendered with `react-markdown` and Tailwind Typography.
+- **Update status** (Open, In Progress, Closed) from the issue page. The badge and dashboard refresh right away.
 - **Assign issues** to any registered user from a dropdown. A toast appears if the change fails.
 - **Create, edit and delete** issues. Deleting asks for confirmation first.
 - **Google sign-in** with NextAuth. Write routes are protected both in middleware (pages) and on the server (API).
@@ -23,13 +24,15 @@ A full-stack issue tracking app built with **Next.js 14 (App Router)**, **Prisma
 |---|---|
 | ![Issue list](docs/screenshots/issue-list.png) | ![Filtered list](docs/screenshots/issue-list-filtered.png) |
 
-| Issue details (Markdown and assignee) | New issue (Markdown editor) |
+| Issue details (Markdown, status and assignee) | Changing an issue's status |
 |---|---|
-| ![Issue details](docs/screenshots/issue-details.png) | ![New issue](docs/screenshots/new-issue.png) |
+| ![Issue details](docs/screenshots/issue-details.png) | ![Status change](docs/screenshots/status-change.png) |
 
-| Delete confirmation | Mobile |
+| New issue (Markdown editor) | Delete confirmation |
 |---|---|
-| ![Delete confirmation](docs/screenshots/delete-confirmation.png) | <img src="docs/screenshots/mobile-dashboard.png" width="260" alt="Mobile dashboard"> |
+| ![New issue](docs/screenshots/new-issue.png) | ![Delete confirmation](docs/screenshots/delete-confirmation.png) |
+
+<p align="center"><img src="docs/screenshots/mobile-dashboard.png" width="260" alt="Mobile dashboard"><br><em>Mobile layout</em></p>
 
 ## 🧰 Tech Stack
 
@@ -66,9 +69,9 @@ flowchart LR
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `POST` | `/api/issues` | ✅ | Create an issue `{ title, description }` |
-| `PATCH` | `/api/issues/:id` | ✅ | Update the title, description or `assignedToUserId` |
+| `PATCH` | `/api/issues/:id` | ✅ | Update any of `title`, `description`, `status`, `assignedToUserId` |
 | `DELETE` | `/api/issues/:id` | ✅ | Delete an issue |
-| `GET` | `/api/users` | — | List users (used by the assignee dropdown) |
+| `GET` | `/api/users` | ✅ | List users' `id`, `name` and `image` for the assignee dropdown (emails are never exposed) |
 
 ## 📁 Project Structure
 
@@ -135,7 +138,7 @@ npm run dev                 # http://localhost:3000
 
 ## 🗺️ Roadmap
 
-- [ ] Change an issue's status from the details page
+- [x] Change an issue's status from the details page
 - [ ] Filter the issue list by assignee
 - [ ] Comments on issues
 - [ ] Dark mode
